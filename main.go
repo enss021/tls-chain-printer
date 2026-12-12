@@ -31,7 +31,30 @@ func parseConfig(args []string) (config, error) {
 	return config{target: fs.Arg(0), timeout: *timeout, asJSON: *asJSON}, nil
 }
 
+func run(args []string, stdout, stderr io.Writer) int {
+	cfg, err := parseConfig(args)
+	if err != nil {
+		fmt.Fprintln(stderr, err)
+		return 2
+	}
+	host, addr, err := normalizeTarget(cfg.target)
+	if err != nil {
+		fmt.Fprintln(stderr, err)
+		return 2
+	}
+	certs, err := fetchChain(addr, host, cfg.timeout)
+	if err != nil {
+		fmt.Fprintf(stderr, "fetch %s: %v\n", addr, err)
+		return 1
+	}
+	report := buildReport(cfg.target, certs, time.Now())
+	if err := printReport(stdout, report, cfg.asJSON); err != nil {
+		fmt.Fprintln(stderr, err)
+		return 1
+	}
+	return 0
+}
+
 func main() {
-	fmt.Fprintln(os.Stderr, "chain: TLS chain printer")
-	os.Exit(2)
+	os.Exit(run(os.Args[1:], os.Stdout, os.Stderr))
 }
